@@ -2,16 +2,9 @@ package com.transturkish.backend.controller;
 
 import com.transturkish.backend.model.Palabra;
 import com.transturkish.backend.repository.PalabraRepository;
-
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -25,19 +18,42 @@ public class PalabraController {
         this.repository = repository;
     }
 
-    // Obtener todas las palabras guardadas
+    // Consultar vocabulario
     @GetMapping
     public List<Palabra> obtenerPalabras() {
         return repository.findAll();
     }
 
-    // Agregar una nueva palabra a la base de datos
+    // Crear una palabra
     @PostMapping
-    public Palabra crearPalabra(@RequestBody Palabra palabra) {
-        return repository.save(palabra);
+    public ResponseEntity<Palabra> crearPalabra(
+            @RequestBody Palabra datos) {
+
+        if (!datosValidos(datos)) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        String turco = datos.getTurco().trim();
+        String espanol = datos.getEspanol().trim();
+
+        if (repository.existsByTurcoIgnoreCaseAndEspanolIgnoreCase(
+                turco, espanol)) {
+
+            return ResponseEntity.status(
+                    HttpStatus.CONFLICT
+            ).build();
+        }
+
+        Palabra nueva = new Palabra(turco, espanol);
+
+        Palabra guardada = repository.save(nueva);
+
+        return ResponseEntity.status(
+                HttpStatus.CREATED
+        ).body(guardada);
     }
 
-    // Actualizar una palabra existente
+    // Actualizar una palabra
     @PutMapping("/{id}")
     public ResponseEntity<Palabra> actualizarPalabra(
             @PathVariable Long id,
@@ -45,35 +61,57 @@ public class PalabraController {
 
         Palabra palabra = repository.findById(id).orElse(null);
 
-        // Comprobar si la palabra existe
         if (palabra == null) {
             return ResponseEntity.notFound().build();
         }
 
-        // Actualizar sus datos
-        palabra.setTurco(datos.getTurco());
-        palabra.setEspanol(datos.getEspanol());
+        if (!datosValidos(datos)) {
+            return ResponseEntity.badRequest().build();
+        }
 
-        // Guardar los cambios en la base de datos
-        return ResponseEntity.ok(repository.save(palabra));
+        String turco = datos.getTurco().trim();
+        String espanol = datos.getEspanol().trim();
+
+        if (repository
+                .existsByTurcoIgnoreCaseAndEspanolIgnoreCaseAndIdNot(
+                        turco, espanol, id)) {
+
+            return ResponseEntity.status(
+                    HttpStatus.CONFLICT
+            ).build();
+        }
+
+        palabra.setTurco(turco);
+        palabra.setEspanol(espanol);
+
+        return ResponseEntity.ok(
+                repository.save(palabra)
+        );
     }
 
-    // Eliminar una palabra por su ID
+    // Eliminar una palabra
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminarPalabra(
             @PathVariable Long id) {
 
-        // Comprobar si la palabra existe
         if (!repository.existsById(id)) {
             return ResponseEntity.notFound().build();
         }
 
-        // Eliminar la palabra de la base de datos
         repository.deleteById(id);
 
-        // Confirmar que fue eliminada
         return ResponseEntity.noContent().build();
     }
 
+    // Validar los datos recibidos desde Android
+    private boolean datosValidos(Palabra palabra) {
 
+        return palabra != null
+                && palabra.getTurco() != null
+                && palabra.getEspanol() != null
+                && !palabra.getTurco().isBlank()
+                && !palabra.getEspanol().isBlank()
+                && palabra.getTurco().trim().length() <= 255
+                && palabra.getEspanol().trim().length() <= 255;
+    }
 }

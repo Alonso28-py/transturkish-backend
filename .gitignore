@@ -35,3 +35,7 @@ build/
 # Base de datos H2 local
 transturkishdb.mv.db
 transturkishdb.trace.db
+
+.railway/
+
+.railway/

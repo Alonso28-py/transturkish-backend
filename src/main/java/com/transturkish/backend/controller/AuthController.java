@@ -18,12 +18,31 @@ import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Arrays;
+import org.springframework.beans.factory.annotation.Value;
 
 @RestController
 @RequestMapping("/api")
 public class AuthController {
 
     private final UsuarioRepository repository;
+
+    @Value("${tt.demo.restringir:false}")
+    private boolean registroRestringido;
+
+    @Value("${tt.demo.correos:}")
+    private String correosDemo;
+
+    private boolean correoPermitido(String correo) {
+
+        if (!registroRestringido) {
+            return true;
+        }
+
+        return Arrays.stream(correosDemo.split(","))
+                .map(String::trim)
+                .anyMatch(c -> c.equalsIgnoreCase(correo));
+    }
 
     private final BCryptPasswordEncoder encoder =
             new BCryptPasswordEncoder();
@@ -78,6 +97,10 @@ public class AuthController {
 
         String correo = normalizarCorreo(datos.correo());
 
+        if (!correoPermitido(correo)) {
+            return ResponseEntity.status(403).build();
+        }
+
         if (repository.existsByCorreo(correo)) {
             return ResponseEntity.status(
                     HttpStatus.CONFLICT
@@ -118,6 +141,10 @@ public class AuthController {
             return ResponseEntity.status(
                     HttpStatus.UNAUTHORIZED
             ).build();
+        }
+
+        if (!correoPermitido(normalizarCorreo(datos.correo()))) {
+            return ResponseEntity.status(401).build();
         }
 
         Usuario usuario = repository

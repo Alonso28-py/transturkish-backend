@@ -1,0 +1,7 @@
+.git
+.idea
+target
+*.db
+*.jks
+.env*
+.railway
